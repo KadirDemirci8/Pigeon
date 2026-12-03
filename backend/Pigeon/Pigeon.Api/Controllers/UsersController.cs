@@ -4,9 +4,9 @@ using Pigeon.Api.Data;
 using Pigeon.Api.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Hosting;
 using System.IO;
 using SixLabors.ImageSharp;
+using Pigeon.Api.Services;
 
 namespace Pigeon.Api.Controllers
 {
@@ -15,14 +15,14 @@ namespace Pigeon.Api.Controllers
     public class UsersController : ControllerBase
     {
         private readonly AppDbContext _context;
-        private readonly IWebHostEnvironment _environment;
+        private readonly UploadStorage _uploadStorage;
 
         public UsersController(
             AppDbContext context,
-            IWebHostEnvironment environment)
+            UploadStorage uploadStorage)
         {
             _context = context;
-            _environment = environment;
+            _uploadStorage = uploadStorage;
         }
 
 
@@ -238,11 +238,7 @@ namespace Pigeon.Api.Controllers
                 return BadRequest("Corrupted image file.");
             }
 
-            var folder = Path.Combine(
-                _environment.WebRootPath,
-                "uploads",
-                "profiles"
-            );
+            var folder = _uploadStorage.ProfilesPath;
 
             Directory.CreateDirectory(folder);
 

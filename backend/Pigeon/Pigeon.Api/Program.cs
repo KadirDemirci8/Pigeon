@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Pigeon.Api.Data;
 using System.Threading.RateLimiting;
+using Pigeon.Api.Services;
+using Microsoft.Extensions.FileProviders;
 
 namespace Pigeon.Api
 {
@@ -14,8 +16,14 @@ namespace Pigeon.Api
             var builder = WebApplication.CreateBuilder(args);
 
             builder.Services.AddControllers();
-            builder.Services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+            builder.Services.AddSingleton<UploadStorage>();
+            builder.Services.AddDbContextFactory<AppDbContext>(options =>
+                options.UseSqlServer(
+                    builder.Configuration.GetConnectionString("DefaultConnection"),
+                    sqlOptions => sqlOptions.EnableRetryOnFailure(
+                        maxRetryCount: 5,
+                        maxRetryDelay: TimeSpan.FromSeconds(30),
+                        errorNumbersToAdd: null)));
             builder.Services.AddOpenApi();
 
             var jwtSettings = builder.Configuration.GetSection("Jwt");
@@ -52,10 +60,14 @@ namespace Pigeon.Api
 
             // The development frontend uses HTTP while the API uses HTTPS.
             // Secure + SameSite=None is required for this cross-site local setup.
+            var allowedOrigins = builder.Configuration
+                .GetSection("Cors:AllowedOrigins")
+                .Get<string[]>() ?? Array.Empty<string>();
+
             builder.Services.AddCors(options =>
             {
                 options.AddPolicy("ReactApp", policy =>
-                    policy.WithOrigins("http://localhost:5173", "https://localhost:5173")
+                    policy.WithOrigins(allowedOrigins)
                           .AllowAnyHeader()
                           .AllowAnyMethod()
                           .AllowCredentials());
@@ -67,7 +79,9 @@ namespace Pigeon.Api
                 options.Cookie.Name = "pigeon_csrf";
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-                options.Cookie.SameSite = SameSiteMode.None;
+                options.Cookie.SameSite = builder.Environment.IsDevelopment()
+                    ? SameSiteMode.None
+                    : SameSiteMode.Lax;
                 options.Cookie.Path = "/api";
             });
 
@@ -129,6 +143,15 @@ namespace Pigeon.Api
                 await next();
             });
 
+            var uploadStorage = app.Services
+                .GetRequiredService<UploadStorage>();
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(uploadStorage.RootPath),
+                RequestPath = "/uploads"
+            });
+
             app.UseStaticFiles();
             app.UseCors("ReactApp");
             app.UseAuthentication();
@@ -161,6 +184,12 @@ namespace Pigeon.Api
             app.UseRateLimiter();
             app.UseAuthorization();
             app.MapControllers();
+
+            app.MapFallback("/api/{**path}", () =>
+                Results.NotFound(new { message = "API endpoint not found." }));
+
+            app.MapFallbackToFile("index.html");
+
             app.Run();
         }
     }

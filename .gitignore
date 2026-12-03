@@ -21,3 +21,12 @@ secrets.json
 Thumbs.db
 
 /backend/Pigeon/Pigeon.Api/wwwroot/uploads/
+
+# Generated frontend production files
+/backend/Pigeon/Pigeon.Api/wwwroot/assets/
+/backend/Pigeon/Pigeon.Api/wwwroot/index.html
+/backend/Pigeon/Pigeon.Api/wwwroot/*.svg
+/backend/Pigeon/Pigeon.Api/wwwroot/*.png
+
+# SixLabors license
+sixlabors.lic

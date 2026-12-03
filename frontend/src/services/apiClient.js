@@ -3,9 +3,11 @@ import axios from 'axios'
 // The session JWT is HttpOnly: JavaScript must never read or store it.
 axios.defaults.withCredentials = true
 
-export const API_BASE = import.meta.env.VITE_API_BASE_URL
-    ?.trim()
-    .replace(/\/+$/, '')
+export const API_BASE = import.meta.env.PROD
+    ? window.location.origin
+    : import.meta.env.VITE_API_BASE_URL
+        ?.trim()
+        .replace(/\/+$/, '')
 
 if (!API_BASE) {
     throw new Error('VITE_API_BASE_URL is not configured.')

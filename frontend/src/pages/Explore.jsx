@@ -59,7 +59,7 @@ useEffect(() => {
                 await Promise.all(
                     filteredUsers.map(async user => {
                         const statusResponse = await axios.get(
-                            `https://localhost:7151/api/follows/${user.id}/status`,
+                            `${API_BASE}/api/follows/${user.id}/status`,
                             {
                                 headers: {
 
@@ -113,7 +113,7 @@ useEffect(() => {
             const token = sessionStorage.getItem('userId')
 
             const response = await axios.get(
-                'https://localhost:7151/api/posts',
+                `${API_BASE}/api/posts`,
                 {
                     params: {
                         q: search.trim()
@@ -159,7 +159,7 @@ useEffect(() => {
             if (!username) return
 
             const response = await axios.get(
-                `https://localhost:7151/api/users/${username}`
+                `${API_BASE}/api/users/${username}`
             )
 
             setCurrentUser(response.data)
@@ -183,7 +183,7 @@ const handleFollow = async (userId) => {
     try {
         if (currentlyFollowing) {
             await axios.delete(
-                `https://localhost:7151/api/follows/${userId}`,
+                `${API_BASE}/api/follows/${userId}`,
                 {
                     headers: {
 
@@ -192,7 +192,7 @@ const handleFollow = async (userId) => {
             )
         } else {
             await axios.post(
-                `https://localhost:7151/api/follows/${userId}`,
+                `${API_BASE}/api/follows/${userId}`,
                 {},
                 {
                     headers: {
@@ -318,7 +318,7 @@ const handleFollow = async (userId) => {
                         <div className="explore-user-avatar">
                             {user.profileImageUrl ? (
                                 <img
-                                    src={`https://localhost:7151${user.profileImageUrl}`}
+                                    src={`${API_BASE}${user.profileImageUrl}`}
                                     alt={user.displayName}
                                 />
                             ) : (

@@ -7,6 +7,7 @@ using Pigeon.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using SixLabors.ImageSharp;
 using System.Text.RegularExpressions;
+using Pigeon.Api.Services;
 
 namespace Pigeon.Api.Controllers
 {
@@ -16,10 +17,17 @@ namespace Pigeon.Api.Controllers
     public class PostsController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly UploadStorage _uploadStorage;
+        private readonly IDbContextFactory<AppDbContext> _contextFactory;
 
-        public PostsController(AppDbContext context)
+        public PostsController(
+            AppDbContext context,
+            UploadStorage uploadStorage,
+            IDbContextFactory<AppDbContext> contextFactory)
         {
             _context = context;
+            _uploadStorage = uploadStorage;
+            _contextFactory = contextFactory;
         }
 
         private int? GetCurrentUserId()
@@ -84,12 +92,7 @@ namespace Pigeon.Api.Controllers
             var images = request.Images ?? new List<IFormFile>();
 
 
-            var uploadsFolder = Path.Combine(
-                Directory.GetCurrentDirectory(),
-                "wwwroot",
-                "uploads",
-                "posts"
-            );
+            var uploadsFolder = _uploadStorage.PostsPath;
 
             Directory.CreateDirectory(uploadsFolder);
 
@@ -813,12 +816,7 @@ namespace Pigeon.Api.Controllers
                     "A post must contain text or at least one image.");
             }
 
-            var uploadsFolder = Path.Combine(
-                Directory.GetCurrentDirectory(),
-                "wwwroot",
-                "uploads",
-                "posts"
-            );
+            var uploadsFolder = _uploadStorage.PostsPath;
 
             Directory.CreateDirectory(uploadsFolder);
 
@@ -1106,60 +1104,67 @@ namespace Pigeon.Api.Controllers
                 }
             }
 
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync();
+            var strategy = _context.Database.CreateExecutionStrategy();
 
-            var comment = new Comment
+            return await strategy.ExecuteAsync(async () =>
             {
-                Content = content!,
-                UserId = userId.Value,
-                PostId = id,
-                ParentCommentId = request.ParentCommentId
-            };
+                await using var db =
+                    await _contextFactory.CreateDbContextAsync();
 
-            _context.Comments.Add(comment);
+                await using var transaction =
+                    await db.Database.BeginTransactionAsync();
 
-            // Yeni yorumun ID'sini almak için önce yorumu kaydediyoruz.
-            await _context.SaveChangesAsync();
-
-            if (parentComment != null &&
-                parentComment.UserId != userId.Value)
-            {
-                _context.Notifications.Add(new Notification
+                var comment = new Comment
                 {
-                    RecipientId = parentComment.UserId,
-                    ActorId = userId.Value,
-                    Type = "Reply",
-                    CommentId = parentComment.Id,
+                    Content = content!,
+                    UserId = userId.Value,
                     PostId = id,
-                    IsRead = false,
-                    CreatedAt = DateTime.UtcNow
-                });
-            }
+                    ParentCommentId = request.ParentCommentId
+                };
 
-            if (post.UserId != userId.Value &&
-                (parentComment == null ||
-                 parentComment.UserId != post.UserId))
-            {
-                _context.Notifications.Add(new Notification
+                db.Comments.Add(comment);
+
+                await db.SaveChangesAsync();
+
+                if (parentComment != null &&
+                    parentComment.UserId != userId.Value)
                 {
-                    RecipientId = post.UserId,
-                    ActorId = userId.Value,
-                    Type = "Comment",
-                    CommentId = comment.Id,
-                    PostId = id,
-                    IsRead = false,
-                    CreatedAt = DateTime.UtcNow
+                    db.Notifications.Add(new Notification
+                    {
+                        RecipientId = parentComment.UserId,
+                        ActorId = userId.Value,
+                        Type = "Reply",
+                        CommentId = parentComment.Id,
+                        PostId = id,
+                        IsRead = false,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+
+                if (post.UserId != userId.Value &&
+                    (parentComment == null ||
+                     parentComment.UserId != post.UserId))
+                {
+                    db.Notifications.Add(new Notification
+                    {
+                        RecipientId = post.UserId,
+                        ActorId = userId.Value,
+                        Type = "Comment",
+                        CommentId = comment.Id,
+                        PostId = id,
+                        IsRead = false,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+
+                await db.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return Ok(new
+                {
+                    message = "Comment created successfully!",
+                    commentId = comment.Id
                 });
-            }
-
-            await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
-
-            return Ok(new
-            {
-                message = "Comment created successfully!",
-                commentId = comment.Id
             });
         }
 

@@ -48,7 +48,7 @@ function Home() {
                 if (!username) return
 
                 const response = await axios.get(
-                    `https://localhost:7151/api/users/${username}`
+                    `${API_BASE}/api/users/${username}`
                 )
 
                 setCurrentUser(response.data)

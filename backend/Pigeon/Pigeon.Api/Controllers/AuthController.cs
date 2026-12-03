@@ -23,13 +23,19 @@ namespace Pigeon.Api.Controllers
         private readonly AppDbContext _context;
         private readonly IConfiguration _configuration;
         private readonly IAntiforgery _antiforgery;
+        private readonly IWebHostEnvironment _environment;
         private readonly PasswordHasher<User> _passwordHasher = new();
 
-        public AuthController(AppDbContext context, IConfiguration configuration, IAntiforgery antiforgery)
+        public AuthController(
+            AppDbContext context,
+            IConfiguration configuration,
+            IAntiforgery antiforgery,
+            IWebHostEnvironment environment)
         {
             _context = context;
             _configuration = configuration;
             _antiforgery = antiforgery;
+            _environment = environment;
         }
 
         [HttpGet("csrf")]
@@ -80,7 +86,9 @@ namespace Pigeon.Api.Controllers
             {
                 HttpOnly = true,
                 Secure = true,
-                SameSite = SameSiteMode.None, // localhost HTTP Vite + HTTPS API (cross-site)
+                SameSite = _environment.IsDevelopment()
+                    ? SameSiteMode.None
+                    : SameSiteMode.Lax,
                 Path = "/api",
                 Expires = expires,
                 IsEssential = true
@@ -112,7 +120,9 @@ namespace Pigeon.Api.Controllers
             {
                 HttpOnly = true,
                 Secure = true,
-                SameSite = SameSiteMode.None,
+                SameSite = _environment.IsDevelopment()
+                    ? SameSiteMode.None
+                    : SameSiteMode.Lax,
                 Path = "/api"
             });
             Response.Headers.CacheControl = "no-store";

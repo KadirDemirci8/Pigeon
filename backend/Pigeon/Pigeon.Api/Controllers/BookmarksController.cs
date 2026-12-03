@@ -137,7 +137,7 @@ namespace Pigeon.Api.Controllers
                         b.Post.Reposts.Any(r => r.UserId == userId.Value),
 
                     commentCount = _context.Comments.Count(c => c.PostId == b.PostId),
-                    isLiked = b.Post.Likes.Any(l => l.UserId == userId.Value),
+                    isLiked = b.Post.Likes.Any(l => l.UserId == userId),
                     isBookmarked = true
                 })
                 .ToListAsync();
